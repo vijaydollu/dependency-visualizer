@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Dependency Visualizer</title>
+  <script src="https://cdn.jsdelivr.net/npm/mermaid@10/dist/mermaid.min.js"></script>
+  <style>
+    *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+      background: #f1f5f9;
+      color: #1e293b;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* ── Sidebar ── */
+    aside {
+      width: 260px;
+      min-width: 260px;
+      background: #ffffff;
+      border-right: 1px solid #e2e8f0;
+      display: flex;
+      flex-direction: column;
+      padding: 28px 20px;
+      gap: 16px;
+    }
+
+    .logo {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #6d28d9;
+      letter-spacing: 0.02em;
+      margin-bottom: 8px;
+    }
+
+    .logo span { color: #1e293b; }
+
+    .divider {
+      height: 1px;
+      background: #e2e8f0;
+      margin: 4px 0;
+    }
+
+    .btn {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 11px 14px;
+      border-radius: 8px;
+      border: none;
+      font-size: 0.875rem;
+      font-weight: 500;
+      cursor: pointer;
+      transition: background 0.15s, transform 0.1s;
+      width: 100%;
+      text-align: left;
+    }
+    .btn:active { transform: scale(0.98); }
+
+    .btn-primary {
+      background: #6d28d9;
+      color: #fff;
+    }
+    .btn-primary:hover { background: #7c3aed; }
+
+    .btn-secondary {
+      background: #f8fafc;
+      color: #475569;
+      border: 1px solid #e2e8f0;
+    }
+    .btn-secondary:hover { background: #f1f5f9; color: #1e293b; }
+
+    #file-input { display: none; }
+
+    .icon { font-size: 1rem; }
+
+    /* Stats */
+    .stats-label {
+      font-size: 0.7rem;
+      text-transform: uppercase;
+      letter-spacing: 0.08em;
+      color: #94a3b8;
+      margin-top: 8px;
+    }
+
+    .stats-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .stat-pill {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 10px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      font-size: 0.8rem;
+      color: #64748b;
+    }
+    .stat-pill .val {
+      font-size: 1.1rem;
+      font-weight: 700;
+      color: #6d28d9;
+    }
+
+    .empty-state {
+      font-size: 0.78rem;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+
+    /* ── Legend ── */
+    .legend {
+      display: flex;
+      flex-direction: column;
+      gap: 7px;
+    }
+
+    .legend-item {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.78rem;
+      color: #475569;
+    }
+
+    .legend-dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      flex-shrink: 0;
+    }
+
+    /* ── Main ── */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    header {
+      padding: 20px 32px 16px;
+      border-bottom: 1px solid #e2e8f0;
+      background: #ffffff;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    header h1 {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #1e293b;
+    }
+
+    header p {
+      font-size: 0.8rem;
+      color: #94a3b8;
+      margin-top: 2px;
+    }
+
+    .content {
+      flex: 1;
+      overflow-y: auto;
+      padding: 28px 32px;
+      display: flex;
+      flex-direction: column;
+      gap: 28px;
+    }
+
+    /* ── Chart card ── */
+    .card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 12px;
+      overflow: hidden;
+    }
+
+    .card-header {
+      padding: 14px 20px;
+      border-bottom: 1px solid #e2e8f0;
+      font-size: 0.8rem;
+      font-weight: 600;
+      color: #64748b;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: #f8fafc;
+    }
+
+    .card-body {
+      padding: 24px;
+    }
+
+    /* Mermaid chart */
+    #chart-container {
+      min-height: 260px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #chart-container .placeholder {
+      text-align: center;
+      color: #94a3b8;
+    }
+    #chart-container .placeholder .big { font-size: 2.5rem; margin-bottom: 10px; }
+    #chart-container .placeholder p { font-size: 0.85rem; line-height: 1.6; }
+
+    #mermaid-output { width: 100%; }
+    #mermaid-output svg {
+      width: 100%;
+      height: auto;
+      border-radius: 6px;
+    }
+
+    /* ── Table ── */
+    .table-wrap { overflow-x: auto; }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.82rem;
+    }
+
+    thead tr {
+      background: #f8fafc;
+    }
+
+    th {
+      text-align: left;
+      padding: 10px 16px;
+      color: #94a3b8;
+      font-weight: 600;
+      text-transform: uppercase;
+      font-size: 0.7rem;
+      letter-spacing: 0.06em;
+      border-bottom: 1px solid #e2e8f0;
+    }
+
+    td {
+      padding: 10px 16px;
+      border-bottom: 1px solid #f1f5f9;
+      color: #475569;
+      vertical-align: middle;
+    }
+
+    tr:last-child td { border-bottom: none; }
+    tr:hover td { background: #f8fafc; }
+
+    .team-tag {
+      background: #ede9fe;
+      color: #6d28d9;
+      padding: 3px 10px;
+      border-radius: 6px;
+      font-size: 0.78rem;
+      font-weight: 500;
+    }
+
+    .issue-tag {
+      font-family: 'Courier New', monospace;
+      color: #0284c7;
+      font-size: 0.8rem;
+    }
+
+    .status-badge {
+      display: inline-block;
+      padding: 2px 10px;
+      border-radius: 99px;
+      font-size: 0.7rem;
+      font-weight: 600;
+    }
+    .status-blocked    { background: #fee2e2; color: #b91c1c; }
+    .status-inprogress { background: #fef9c3; color: #92400e; }
+    .status-completed  { background: #dcfce7; color: #15803d; }
+    .status-none       { background: #f1f5f9; color: #64748b; }
+
+    /* arrow */
+    .arrow { color: #cbd5e1; font-size: 0.9rem; }
+
+    /* scrollbar */
+    .content::-webkit-scrollbar { width: 6px; }
+    .content::-webkit-scrollbar-track { background: transparent; }
+    .content::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 3px; }
+  </style>
+</head>
+<body>
+
+<aside>
+  <div class="logo">Depend<span>Graph</span></div>
+
+  <button class="btn btn-primary" onclick="document.getElementById('file-input').click()">
+    <span class="icon">📂</span> Upload CSV
+  </button>
+  <input type="file" id="file-input" accept=".csv" />
+
+  <button class="btn btn-secondary" onclick="generateSample()">
+    <span class="icon">⚡</span> Generate Sample CSV
+  </button>
+
+  <div class="divider"></div>
+
+  <div class="stats-label">Statistics</div>
+  <div class="stats-grid" id="stats">
+    <div class="empty-state">Upload a CSV to see stats.</div>
+  </div>
+
+  <div class="divider"></div>
+
+  <div class="stats-label">Status Legend</div>
+  <div class="legend">
+    <div class="legend-item"><div class="legend-dot" style="background:#ef4444"></div> Blocked</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#f59e0b"></div> In Progress</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#22c55e"></div> Completed</div>
+    <div class="legend-item"><div class="legend-dot" style="background:#94a3b8"></div> No Status</div>
+  </div>
+</aside>
+
+<main>
+  <header>
+    <div>
+      <h1>Team Dependency Visualizer</h1>
+      <p>Upload a CSV with Blocked_Team, Blocking_Team, Issue, and (optional) Status columns.</p>
+    </div>
+  </header>
+
+  <div class="content">
+    <div class="card">
+      <div class="card-header">⬡ &nbsp;Dependency Graph</div>
+      <div class="card-body">
+        <div id="chart-container">
+          <div class="placeholder">
+            <div class="big">🕸️</div>
+            <p>No data yet.<br/>Upload a CSV or click <strong>Generate Sample CSV</strong> to get started.</p>
+          </div>
+        </div>
+        <div id="mermaid-output"></div>
+      </div>
+    </div>
+
+    <div class="card" id="table-card" style="display:none">
+      <div class="card-header">☰ &nbsp;Raw Data</div>
+      <div class="card-body" style="padding:0">
+        <div class="table-wrap">
+          <table id="data-table">
+            <thead>
+              <tr>
+                <th>Blocked Team</th>
+                <th></th>
+                <th>Blocking Team</th>
+                <th>Issue</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody id="table-body"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</main>
+
+<script>
+  mermaid.initialize({
+    startOnLoad: false,
+    theme: 'default',
+    flowchart: { curve: 'basis', useMaxWidth: true },
+    themeVariables: {
+      primaryColor: '#ede9fe',
+      primaryTextColor: '#1e293b',
+      primaryBorderColor: '#6d28d9',
+      lineColor: '#94a3b8',
+      secondaryColor: '#f8fafc',
+      tertiaryColor: '#f1f5f9',
+      edgeLabelBackground: '#ffffff',
+      fontSize: '14px'
+    }
+  });
+
+  // Status → edge color
+  const STATUS_COLORS = {
+    'blocked':     '#ef4444',
+    'in progress': '#f59e0b',
+    'completed':   '#22c55e',
+  };
+
+  function statusColor(status) {
+    return STATUS_COLORS[(status || '').toLowerCase()] || '#94a3b8';
+  }
+
+  function statusClass(status) {
+    const s = (status || '').toLowerCase();
+    if (s === 'blocked')     return 'status-blocked';
+    if (s === 'in progress') return 'status-inprogress';
+    if (s === 'completed')   return 'status-completed';
+    return 'status-none';
+  }
+
+  document.getElementById('file-input').addEventListener('change', function (e) {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = ev => processCSV(ev.target.result);
+    reader.readAsText(file);
+    this.value = '';
+  });
+
+  function parseCSV(text) {
+    const lines = text.trim().split(/\r?\n/);
+    if (lines.length < 2) return [];
+    const headers = lines[0].split(',').map(h => h.trim());
+    const bi  = headers.indexOf('Blocked_Team');
+    const bki = headers.indexOf('Blocking_Team');
+    const ii  = headers.indexOf('Issue');
+    const si  = headers.indexOf('Status');
+    if (bi === -1 || bki === -1 || ii === -1) {
+      alert('CSV must have headers: Blocked_Team, Blocking_Team, Issue');
+      return [];
+    }
+    return lines.slice(1).filter(l => l.trim()).map(line => {
+      const cols = line.split(',').map(c => c.trim());
+      return {
+        blocked:  cols[bi],
+        blocking: cols[bki],
+        issue:    cols[ii],
+        status:   si !== -1 ? cols[si] : ''
+      };
+    }).filter(r => r.blocked && r.blocking);
+  }
+
+  function processCSV(text) {
+    const rows = parseCSV(text);
+    if (!rows.length) return;
+    renderChart(rows);
+    renderTable(rows);
+    renderStats(rows);
+  }
+
+  async function renderChart(rows) {
+    const nodeId = {};
+    let counter = 0;
+    const id = name => {
+      if (!nodeId[name]) nodeId[name] = 'N' + (++counter);
+      return nodeId[name];
+    };
+
+    // Build edge lines
+    const edgeLines = rows.map(r => {
+      const label = r.issue ? `|${r.issue}|` : '';
+      return `  ${id(r.blocking)}["${r.blocking}"] -->${label} ${id(r.blocked)}["${r.blocked}"]`;
+    });
+
+    // Build linkStyle lines for color-coding
+    const linkStyles = rows.map((r, i) => {
+      const color = statusColor(r.status);
+      return `  linkStyle ${i} stroke:${color},stroke-width:2px;`;
+    });
+
+    const definition = `flowchart LR\n${edgeLines.join('\n')}\n${linkStyles.join('\n')}`;
+
+    const output = document.getElementById('mermaid-output');
+    const container = document.getElementById('chart-container');
+
+    try {
+      const { svg } = await mermaid.render('graph-' + Date.now(), definition);
+      container.style.display = 'none';
+      output.innerHTML = svg;
+    } catch (err) {
+      container.style.display = 'flex';
+      container.innerHTML = `<div class="placeholder"><div class="big">⚠️</div><p>Could not render graph.<br/><small>${err.message}</small></p></div>`;
+      output.innerHTML = '';
+    }
+  }
+
+  function renderTable(rows) {
+    const tbody = document.getElementById('table-body');
+    tbody.innerHTML = rows.map(r => {
+      const sc = statusClass(r.status);
+      const sl = r.status || '—';
+      return `
+        <tr>
+          <td><span class="team-tag">${esc(r.blocked)}</span></td>
+          <td class="arrow">◀</td>
+          <td><span class="team-tag">${esc(r.blocking)}</span></td>
+          <td><span class="issue-tag">${esc(r.issue)}</span></td>
+          <td><span class="status-badge ${sc}">${esc(sl)}</span></td>
+        </tr>
+      `;
+    }).join('');
+    document.getElementById('table-card').style.display = '';
+  }
+
+  function renderStats(rows) {
+    const teams   = new Set([...rows.map(r => r.blocked), ...rows.map(r => r.blocking)]);
+    const issues  = new Set(rows.map(r => r.issue).filter(Boolean));
+    const blocked = rows.filter(r => (r.status || '').toLowerCase() === 'blocked').length;
+    document.getElementById('stats').innerHTML = `
+      <div class="stat-pill"><span>Teams</span><span class="val">${teams.size}</span></div>
+      <div class="stat-pill"><span>Dependency links</span><span class="val">${rows.length}</span></div>
+      <div class="stat-pill"><span>Unique issues</span><span class="val">${issues.size}</span></div>
+      <div class="stat-pill"><span>Blocked</span><span class="val" style="color:#ef4444">${blocked}</span></div>
+    `;
+  }
+
+  function esc(str) {
+    return String(str).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  function generateSample() {
+    const csv = [
+      'Blocked_Team,Blocking_Team,Issue,Status',
+      'Frontend,Backend,JIRA-101,Blocked',
+      'Frontend,Design,JIRA-102,In Progress',
+      'Mobile,Backend,JIRA-103,Blocked',
+      'Backend,Platform,JIRA-104,In Progress',
+      'Data,Platform,JIRA-105,Completed',
+      'Frontend,Data,JIRA-106,Completed',
+    ].join('\n');
+
+    processCSV(csv);
+
+    const blob = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'sample_dependencies.csv';
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+</script>
+</body>
+</html>
